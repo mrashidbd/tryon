@@ -1,0 +1,11 @@
+/* Admin styles for Glass Try-On AR */
+#glass_tryon_image_preview {
+    margin-top: 10px;
+    border: 1px solid #ddd;
+    padding: 5px;
+}
+
+.form-field .upload_glass_tryon_image_button,
+.form-field .remove_glass_tryon_image_button {
+    margin-right: 5px;
+}

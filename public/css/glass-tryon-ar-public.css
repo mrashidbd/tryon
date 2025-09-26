@@ -1,0 +1,180 @@
+/* Try-On Button Styles */
+.glass-tryon-button {
+    margin: 10px 10px 10px 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.glass-tryon-button .dashicons {
+    font-size: 18px;
+    line-height: 1;
+    width: 18px;
+    height: 18px;
+}
+
+/* Modal Styles */
+.glass-tryon-modal {
+    display: none;
+    position: fixed;
+    z-index: 999999;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.8);
+    overflow: auto;
+}
+
+.glass-tryon-modal-content {
+    background-color: #fefefe;
+    margin: 2% auto;
+    padding: 0;
+    width: 90%;
+    max-width: 800px;
+    border-radius: 8px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.glass-tryon-modal-header {
+    background-color: #f7f7f7;
+    padding: 15px 20px;
+    border-bottom: 1px solid #ddd;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-radius: 8px 8px 0 0;
+}
+
+.glass-tryon-modal-header h2 {
+    margin: 0;
+    font-size: 24px;
+    color: #333;
+}
+
+.glass-tryon-close {
+    background: none;
+    border: none;
+    font-size: 28px;
+    font-weight: bold;
+    line-height: 1;
+    color: #aaa;
+    cursor: pointer;
+    padding: 0;
+    width: 30px;
+    height: 30px;
+}
+
+.glass-tryon-close:hover {
+    color: #000;
+}
+
+.glass-tryon-modal-body {
+    padding: 20px;
+}
+
+/* Source Selection */
+.glass-tryon-source-selection {
+    text-align: center;
+    margin-bottom: 20px;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+}
+
+.glass-tryon-source-selection .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 10px 20px;
+}
+
+/* Main Try-On Area */
+.glass-tryon-main {
+    margin-bottom: 20px;
+}
+
+.glass-tryon-display-area {
+    position: relative;
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+    background: #f0f0f0;
+    border: 2px solid #ddd;
+    border-radius: 4px;
+    min-height: 480px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#glass-tryon-canvas {
+    max-width: 100%;
+    height: auto;
+    display: block;
+}
+
+#glass-tryon-video,
+#glass-tryon-photo {
+    max-width: 100%;
+    height: auto;
+    display: block;
+}
+
+/* Loading Indicator */
+.glass-tryon-loading {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+}
+
+.spinner {
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid #3498db;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+    margin: 0 auto 10px;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Controls */
+.glass-tryon-controls {
+    text-align: center;
+    margin-top: 15px;
+}
+
+.glass-tryon-controls .button {
+    margin: 0 5px;
+}
+
+/* Product Info */
+.glass-tryon-product-info {
+    text-align: center;
+    border-top: 1px solid #eee;
+    padding-top: 15px;
+}
+
+.glass-tryon-product-info h3 {
+    margin: 0 0 10px;
+    font-size: 20px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .glass-tryon-modal-content {
+        width: 95%;
+        margin: 5% auto;
+    }
+
+    .glass-tryon-display-area {
+        min-height: 300px;
+    }
+}
