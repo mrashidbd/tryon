@@ -28,11 +28,44 @@ class Glass_Tryon_AR_Public {
 
     public function enqueue_scripts() {
         if ($this->should_load_assets()) {
-            // Register the script first
+            // Enqueue MediaPipe dependencies
+            wp_enqueue_script(
+                'mediapipe-camera-utils',
+                'https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js',
+                array(),
+                null,
+                true
+            );
+
+            wp_enqueue_script(
+                'mediapipe-control-utils',
+                'https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js',
+                array(),
+                null,
+                true
+            );
+
+            wp_enqueue_script(
+                'mediapipe-drawing-utils',
+                'https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js',
+                array(),
+                null,
+                true
+            );
+
+            wp_enqueue_script(
+                'mediapipe-face-mesh',
+                'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js',
+                array(),
+                null,
+                true
+            );
+
+            // Register the main script with MediaPipe as dependency
             wp_register_script(
                 $this->plugin_name,
                 GLASS_TRYON_AR_PLUGIN_URL . 'public/js/glass-tryon-ar-public.js',
-                array('jquery'),
+                array('jquery', 'mediapipe-face-mesh'),
                 $this->version,
                 true
             );
@@ -45,7 +78,9 @@ class Glass_Tryon_AR_Public {
                 'strings' => array(
                     'loading' => __('Loading...', 'glass-tryon-ar'),
                     'error' => __('An error occurred. Please try again.', 'glass-tryon-ar'),
-                    'no_face' => __('No face detected. Please ensure your face is clearly visible.', 'glass-tryon-ar')
+                    'no_face' => __('No face detected. Please ensure your face is clearly visible.', 'glass-tryon-ar'),
+                    'detecting_face' => __('Detecting face...', 'glass-tryon-ar'),
+                    'face_detected' => __('Face detected! Applying glasses...', 'glass-tryon-ar')
                 )
             );
 
@@ -53,9 +88,6 @@ class Glass_Tryon_AR_Public {
 
             // Now enqueue the script
             wp_enqueue_script($this->plugin_name);
-
-            // Debug: Let's make sure this is being called
-            error_log('Glass Try-On Scripts enqueued with data: ' . print_r($localize_data, true));
         }
     }
 

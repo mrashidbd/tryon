@@ -178,3 +178,104 @@
         min-height: 300px;
     }
 }
+
+/* Canvas styling */
+#glass-tryon-canvas {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+}
+
+/* Message styles */
+.glass-tryon-message {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 10px 20px;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 500;
+    z-index: 10;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.glass-tryon-message-info {
+    background-color: #3498db;
+    color: white;
+}
+
+.glass-tryon-message-success {
+    background-color: #27ae60;
+    color: white;
+}
+
+.glass-tryon-message-warning {
+    background-color: #f39c12;
+    color: white;
+}
+
+.glass-tryon-message-error {
+    background-color: #e74c3c;
+    color: white;
+}
+
+/* Loading overlay improvement */
+.glass-tryon-loading {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(255, 255, 255, 0.9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+}
+
+.glass-tryon-loading p {
+    margin-top: 10px;
+    font-weight: 500;
+    color: #333;
+}
+
+/* Face detection indicators */
+.glass-tryon-face-indicator {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: #ccc;
+}
+
+.glass-tryon-face-indicator.detected {
+    background-color: #27ae60;
+}
+
+/* Adjustment controls (for future use) */
+.glass-tryon-adjustments {
+    margin-top: 15px;
+    padding: 15px;
+    background: #f5f5f5;
+    border-radius: 4px;
+    display: none; /* Hidden for now */
+}
+
+.glass-tryon-adjustment-slider {
+    margin: 10px 0;
+}
+
+.glass-tryon-adjustment-slider label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: 500;
+}
+
+.glass-tryon-adjustment-slider input[type="range"] {
+    width: 100%;
+}

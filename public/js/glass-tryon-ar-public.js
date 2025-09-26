@@ -22,7 +22,10 @@
             this.stream = null;
             this.currentProduct = null;
             this.photoData = null;
-            this.ajaxData = glassTryOnData; // Store the AJAX data
+            this.ajaxData = glassTryOnData;
+            this.faceMesh = null;
+            this.isProcessing = false;
+            this.currentFaceLandmarks = null;
 
             this.init();
         }
@@ -31,6 +34,229 @@
             this.cacheElements();
             this.bindEvents();
             this.restoreSession();
+            this.initializeFaceDetection();
+        }
+
+        async initializeFaceDetection() {
+            try {
+                // Wait for MediaPipe to be available
+                if (typeof FaceMesh === 'undefined') {
+                    console.log('Waiting for MediaPipe to load...');
+                    setTimeout(() => this.initializeFaceDetection(), 500);
+                    return;
+                }
+
+                // Initialize Face Mesh
+                this.faceMesh = new FaceMesh({
+                    locateFile: (file) => {
+                        return `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`;
+                    }
+                });
+
+                this.faceMesh.setOptions({
+                    maxNumFaces: 1,
+                    refineLandmarks: true,
+                    minDetectionConfidence: 0.5,
+                    minTrackingConfidence: 0.5
+                });
+
+                // Set up results callback
+                this.faceMesh.onResults(this.onFaceDetectionResults.bind(this));
+
+                console.log('Face detection initialized successfully');
+
+            } catch (error) {
+                console.error('Failed to initialize face detection:', error);
+            }
+        }
+
+        onFaceDetectionResults(results) {
+            if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+                this.currentFaceLandmarks = results.multiFaceLandmarks[0];
+                console.log('Face detected with', this.currentFaceLandmarks.length, 'landmarks');
+
+                // Draw the results
+                this.drawFaceResults(results);
+            } else {
+                this.currentFaceLandmarks = null;
+                console.log('No face detected');
+
+                // Show no face message
+                if (!this.isProcessing) {
+                    this.showMessage(this.ajaxData.strings.no_face, 'warning');
+                }
+            }
+        }
+
+        drawFaceResults(results) {
+            // Clear canvas
+            this.ctx.save();
+            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+            // Draw the image
+            this.ctx.drawImage(results.image, 0, 0, this.canvas.width, this.canvas.height);
+
+            if (this.currentFaceLandmarks && this.currentProduct) {
+                // Calculate key points for glasses placement
+                const keyPoints = this.calculateKeyPoints(this.currentFaceLandmarks);
+
+                // Draw glasses overlay
+                this.drawGlasses(keyPoints);
+
+                // Optional: Draw face mesh for debugging
+                // this.drawFaceMesh(this.currentFaceLandmarks);
+            }
+
+            this.ctx.restore();
+        }
+
+        calculateKeyPoints(landmarks) {
+            // Key landmark indices for glasses placement
+            const indices = {
+                // MediaPipe Face Mesh landmark indices
+                // Eye regions
+                leftEyeCenter: 159,      // Left iris center
+                rightEyeCenter: 386,     // Right iris center
+                leftEyeInner: 133,       // Left eye inner corner
+                rightEyeInner: 362,      // Right eye inner corner
+                leftEyeOuter: 33,        // Left eye outer corner
+                rightEyeOuter: 263,      // Right eye outer corner
+
+                // Nose points
+                noseBridge: 6,           // Top of nose between eyes
+                noseTip: 1,              // Nose tip
+
+                // Face width points
+                leftCheek: 35,           // Left cheekbone
+                rightCheek: 264,         // Right cheekbone
+            };
+
+            const keyPoints = {};
+
+            // Convert normalized landmarks to canvas coordinates
+            for (const [key, index] of Object.entries(indices)) {
+                const landmark = landmarks[index];
+                if (landmark) {
+                    keyPoints[key] = {
+                        x: landmark.x * this.canvas.width,
+                        y: landmark.y * this.canvas.height,
+                        z: landmark.z * this.canvas.width
+                    };
+                }
+            }
+
+            // Calculate eye distance (between outer corners for better accuracy)
+            if (keyPoints.leftEyeOuter && keyPoints.rightEyeOuter) {
+                keyPoints.eyeDistance = Math.sqrt(
+                    Math.pow(keyPoints.rightEyeOuter.x - keyPoints.leftEyeOuter.x, 2) +
+                    Math.pow(keyPoints.rightEyeOuter.y - keyPoints.leftEyeOuter.y, 2)
+                );
+
+                // Face angle
+                keyPoints.faceAngle = Math.atan2(
+                    keyPoints.rightEyeOuter.y - keyPoints.leftEyeOuter.y,
+                    keyPoints.rightEyeOuter.x - keyPoints.leftEyeOuter.x
+                );
+            }
+
+            // Calculate eye center (between inner corners)
+            if (keyPoints.leftEyeInner && keyPoints.rightEyeInner) {
+                keyPoints.eyeCenter = {
+                    x: (keyPoints.leftEyeInner.x + keyPoints.rightEyeInner.x) / 2,
+                    y: (keyPoints.leftEyeInner.y + keyPoints.rightEyeInner.y) / 2
+                };
+            }
+
+            // Alternative eye center using iris centers if available
+            if (keyPoints.leftEyeCenter && keyPoints.rightEyeCenter) {
+                keyPoints.irisCenter = {
+                    x: (keyPoints.leftEyeCenter.x + keyPoints.rightEyeCenter.x) / 2,
+                    y: (keyPoints.leftEyeCenter.y + keyPoints.rightEyeCenter.y) / 2
+                };
+
+                // Use iris center if available, otherwise use eye corner center
+                keyPoints.eyeCenter = keyPoints.irisCenter || keyPoints.eyeCenter;
+            }
+
+            return keyPoints;
+        }
+
+        async drawGlasses(keyPoints) {
+            if (!this.currentProduct || !this.currentProduct.image_url) return;
+
+            const glassesImg = new Image();
+            glassesImg.crossOrigin = 'anonymous';
+
+            glassesImg.onload = () => {
+                // Since images are standardized, positioning is straightforward
+                const scaleFactor = (keyPoints.eyeDistance * 1.8) / glassesImg.width;
+                const scaledWidth = glassesImg.width * scaleFactor;
+                const scaledHeight = glassesImg.height * scaleFactor;
+
+                this.ctx.save();
+
+                // Calculate the center point between eyes (where glasses should sit)
+                const glassesCenterX = keyPoints.eyeCenter.x;
+                const glassesCenterY = keyPoints.eyeCenter.y;
+
+                // Apply rotation based on face angle
+                this.ctx.translate(glassesCenterX, glassesCenterY);
+                this.ctx.rotate(keyPoints.faceAngle);
+
+                // Draw glasses centered on the eyes
+                // The glasses image should have its optical center in the middle
+                // Offset Y slightly up since glasses sit on the nose bridge
+                const xOffset = -scaledWidth / 2;
+                const yOffset = -scaledHeight / 2 + (keyPoints.eyeDistance * 0.1); // Slight upward adjustment
+
+                this.ctx.drawImage(glassesImg, xOffset, yOffset, scaledWidth, scaledHeight);
+
+                // Restore context
+                this.ctx.restore();
+            };
+
+            glassesImg.src = this.currentProduct.image_url;
+        }
+
+        //debug method to help verify positioning
+        drawDebugPoints(keyPoints) {
+            this.ctx.save();
+
+            // Draw eye centers
+            this.ctx.fillStyle = 'red';
+            this.ctx.beginPath();
+            this.ctx.arc(keyPoints.leftEyeInner.x, keyPoints.leftEyeInner.y, 5, 0, 2 * Math.PI);
+            this.ctx.fill();
+
+            this.ctx.beginPath();
+            this.ctx.arc(keyPoints.rightEyeInner.x, keyPoints.rightEyeInner.y, 5, 0, 2 * Math.PI);
+            this.ctx.fill();
+
+            // Draw eye center
+            this.ctx.fillStyle = 'blue';
+            this.ctx.beginPath();
+            this.ctx.arc(keyPoints.eyeCenter.x, keyPoints.eyeCenter.y, 5, 0, 2 * Math.PI);
+            this.ctx.fill();
+
+            // Draw nose bridge
+            this.ctx.fillStyle = 'green';
+            this.ctx.beginPath();
+            this.ctx.arc(keyPoints.noseBridge.x, keyPoints.noseBridge.y, 5, 0, 2 * Math.PI);
+            this.ctx.fill();
+
+            this.ctx.restore();
+        }
+
+        drawFaceMesh(landmarks) {
+            // Optional: Draw face mesh points for debugging
+            this.ctx.fillStyle = 'rgba(0, 255, 0, 0.5)';
+            landmarks.forEach(point => {
+                const x = point.x * this.canvas.width;
+                const y = point.y * this.canvas.height;
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, 2, 0, 2 * Math.PI);
+                this.ctx.fill();
+            });
         }
 
         cacheElements() {
@@ -85,10 +311,8 @@
 
         async openTryOn(productId) {
             try {
-                // Show loading
                 this.showLoading(true);
 
-                // Get product data
                 const productData = await this.getProductData(productId);
 
                 if (!productData || !productData.success) {
@@ -97,14 +321,11 @@
 
                 this.currentProduct = productData.data;
 
-                // Update product info in modal
                 $('#glass-tryon-product-name').text(this.currentProduct.product_name);
                 $('#glass-tryon-product-price').html(this.currentProduct.product_price);
 
-                // Show modal
                 this.modal.fadeIn();
 
-                // If we have a saved photo, use it
                 if (this.photoData) {
                     this.displayPhoto(this.photoData);
                 }
@@ -119,16 +340,15 @@
         }
 
         async getProductData(productId) {
-
             try {
                 const response = await $.ajax({
-                    url: this.ajaxData.ajax_url,  // Use this.ajaxData
+                    url: this.ajaxData.ajax_url,
                     type: 'POST',
                     dataType: 'json',
                     data: {
                         action: 'glass_tryon_get_product_image',
                         product_id: productId,
-                        nonce: this.ajaxData.nonce  // Use this.ajaxData
+                        nonce: this.ajaxData.nonce
                     }
                 });
 
@@ -136,17 +356,12 @@
 
             } catch (error) {
                 console.error('AJAX Error:', error);
-                console.error('Status:', error.status);
-                console.error('Status Text:', error.statusText);
-                console.error('Response Text:', error.responseText);
-
                 throw error;
             }
         }
 
         async startCamera() {
             try {
-                // Request camera access
                 this.stream = await navigator.mediaDevices.getUserMedia({
                     video: {
                         width: { ideal: 640 },
@@ -155,17 +370,14 @@
                     }
                 });
 
-                // Set video source
                 this.video.srcObject = this.stream;
                 this.video.style.display = 'block';
                 this.canvas.style.display = 'none';
                 this.photo.style.display = 'none';
 
-                // Show capture button
                 $('#glass-tryon-capture').show();
                 $('#glass-tryon-retake').hide();
 
-                // Play video
                 await this.video.play();
 
             } catch (error) {
@@ -175,23 +387,17 @@
         }
 
         capturePhoto() {
-            // Set canvas size to video size
             this.canvas.width = this.video.videoWidth;
             this.canvas.height = this.video.videoHeight;
 
-            // Draw video frame to canvas
             this.ctx.drawImage(this.video, 0, 0);
 
-            // Get image data
             this.photoData = this.canvas.toDataURL('image/png');
 
-            // Save to session
             this.saveToSession(this.photoData);
 
-            // Stop camera
             this.stopCamera();
 
-            // Display the captured photo
             this.displayPhoto(this.photoData);
         }
 
@@ -213,35 +419,72 @@
         }
 
         displayPhoto(photoData) {
-            this.photo.src = photoData;
-            this.photo.style.display = 'block';
-            this.video.style.display = 'none';
-            this.canvas.style.display = 'none';
+            const img = new Image();
+            img.onload = () => {
+                // Set canvas size to match image
+                this.canvas.width = img.width;
+                this.canvas.height = img.height;
+                this.canvas.style.display = 'block';
 
-            $('#glass-tryon-capture').hide();
-            $('#glass-tryon-retake').show();
+                // Hide video and photo elements
+                this.video.style.display = 'none';
+                this.photo.style.display = 'none';
 
-            // Here we'll add the face detection and glass overlay
-            this.processPhoto(photoData);
+                // Show retake button
+                $('#glass-tryon-capture').hide();
+                $('#glass-tryon-retake').show();
+
+                // Process the image with face detection
+                this.processPhoto(img);
+            };
+
+            img.src = photoData;
         }
 
-        processPhoto(photoData) {
-            // Placeholder for face detection
+        async processPhoto(imageElement) {
             console.log('Processing photo for face detection...');
 
-            // For now, just show a message
-            setTimeout(() => {
-                console.log('Face detection will be implemented next');
-            }, 1000);
+            if (!this.faceMesh) {
+                console.error('Face detection not initialized');
+                this.showMessage('Face detection is still loading. Please try again.', 'error');
+                return;
+            }
+
+            this.isProcessing = true;
+            this.showMessage(this.ajaxData.strings.detecting_face || 'Detecting face...', 'info');
+
+            try {
+                // Send image to MediaPipe
+                await this.faceMesh.send({ image: imageElement });
+
+                // Wait a bit for processing
+                setTimeout(() => {
+                    if (this.currentFaceLandmarks) {
+                        this.showMessage(this.ajaxData.strings.face_detected || 'Face detected! Applying glasses...', 'success');
+                    } else {
+                        this.showMessage(this.ajaxData.strings.no_face || 'No face detected. Please ensure your face is clearly visible.', 'warning');
+                    }
+                    this.isProcessing = false;
+                }, 100);
+
+            } catch (error) {
+                console.error('Error processing photo:', error);
+                this.showMessage('Error processing image. Please try again.', 'error');
+                this.isProcessing = false;
+            }
         }
 
         retakePhoto() {
             this.photoData = null;
+            this.currentFaceLandmarks = null;
             this.clearSession();
             this.photo.style.display = 'none';
+            this.canvas.style.display = 'none';
             $('#glass-tryon-retake').hide();
 
-            // Show source selection again
+            // Clear canvas
+            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
             this.resetDisplay();
         }
 
@@ -274,6 +517,22 @@
             }
         }
 
+        showMessage(message, type = 'info') {
+            // Remove existing messages
+            $('.glass-tryon-message').remove();
+
+            // Create message element
+            const messageHtml = `<div class="glass-tryon-message glass-tryon-message-${type}">${message}</div>`;
+            $('.glass-tryon-display-area').append(messageHtml);
+
+            // Auto-hide after 3 seconds
+            setTimeout(() => {
+                $('.glass-tryon-message').fadeOut(() => {
+                    $('.glass-tryon-message').remove();
+                });
+            }, 3000);
+        }
+
         saveToSession(photoData) {
             if (sessionStorage) {
                 sessionStorage.setItem('glass_tryon_photo', photoData);
@@ -293,7 +552,7 @@
         }
     }
 
-// Initialize when DOM is ready - use a different name for the instance
+    // Initialize when DOM is ready
     $(document).ready(function() {
         window.glassTryOnInstance = new GlassTryOnAR();
     });
